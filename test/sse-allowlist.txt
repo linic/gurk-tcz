@@ -4,7 +4,7 @@
 # The functions of gurk that hold an instruction an i486 lacks, which
 # make check's scan (tcz-scan-sse --cpu i486) accepts. Each group says
 # why the code can't run on a CPU without the feature, or says that it
-# accepts a limit. Read with gurk 0.11.0, rust-i486 1.99.1 and
+# accepts a limit. Read with gurk 0.11.0, rust-i486 1.100.1 and
 # tools/cargo-config.toml: 26 functions, 1766 instructions. (Without
 # cargo-config.toml's cfgs: 163 functions, 18681 instructions.)
 #
@@ -86,4 +86,5 @@ _RNvNtNtCs*_4sha26sha2563x8613digest_blocks
 _RNvNtNtCs*_4sha26sha5123x8627sha512_compress_x86_64_avx2
 # spqr (Signal's SparsePostQuantumRatchet): carry-less multiplication,
 # behind use_accelerated ("pclmulqdq"), above.
+_RNvNvNtNtNtNtCs*_4spqr8encoding2gf17check_accelerated15use_accelerated8init_get10init_inner*
 _RNvNtNtNtCs*_4spqr8encoding2gf11accelerated14mul2_unreduced*
