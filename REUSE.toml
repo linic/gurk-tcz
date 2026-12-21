@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+#
+# Licence and copyright of the files that carry no header of their
+# own (README.md, "License"). "reuse lint" (make lint, through the
+# kit's tcz-reuse-lint) reads it. The kit, in kit/, is its own project,
+# under GPL-2.0-or-later, checked in tcz-kit.
+
+version = 1
+
+# Data with no comment syntax, or one that a tool would read as data:
+# an .info field and a change log line, both copied into the
+# extension's .info as they are.
+[[annotations]]
+path = [
+  ".gitignore",
+  ".gitmodules",
+  "info/**",
+]
+SPDX-FileCopyrightText = "2026 linic <linic@hotmail.ca>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The public part of the key that signs the releases (make publish).
+[[annotations]]
+path = "linic.asc"
+SPDX-FileCopyrightText = "2026 linic <linic@hotmail.ca>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The patches change other projects' files, so each is under the
+# licence of the project it changes, as that project's Cargo.toml says
+# (checked December 20, 2026, on the commits and crate versions
+# config.mk pins). linic's changes are given under the same licence;
+# the lines around them are the project's own.
+# "override": a patch's diff can quote a line of the project's own
+# that looks like a REUSE tag; this annotation is what counts.
+[[annotations]]
+path = "patches/gurk/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "boxdot and the gurk contributors"]
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "patches/presage/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "the presage contributors (Whisperfish)"]
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "patches/ring/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "Brian Smith and the ring contributors"]
+SPDX-License-Identifier = "Apache-2.0 AND ISC"
+
+[[annotations]]
+path = "patches/cmov/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "the RustCrypto developers"]
+SPDX-License-Identifier = "Apache-2.0 OR MIT"
+
+[[annotations]]
+path = "patches/heapless/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "Jorge Aparicio, Per Lindgren, Emil Fresk and the heapless contributors"]
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = "patches/radium/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 linic <linic@hotmail.ca>", "Nika Layzell, myrrlyn and the radium contributors"]
+SPDX-License-Identifier = "MIT"

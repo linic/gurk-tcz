@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+
+# cargo's settings for compiling gurk, besides the image's and the
+# kit's. The Dockerfile copies this file to /home/tc/build/.cargo/,
+# so cargo finds it from /home/tc/build/src/gurk, where it compiles.
+#
+# Several of gurk's crates carry code for SSE2, AES-NI, AVX2 or
+# AVX-512, and run cpuid to choose it when the CPU has the feature.
+# On an i486, a Pentium or a Pentium II, the answer is always no, so
+# that code never runs: it only makes the program bigger, and gives
+# the instruction scan hundreds of functions to accept (the aes crate
+# alone, with its copies inlined in libsignal's, was about 120 of 163).
+# These cfgs, which each crate documents, compile the plain code only,
+# the one that ran anyway.
+#
+# Under [target.i486-unknown-linux-gnu], not [build]: cargo then joins
+# them with the rustflags the image's /.cargo/config.toml sets for this
+# target (the kit's writing-a-package.md, section 3). A RUSTFLAGS
+# variable would replace both.
+[target.i486-unknown-linux-gnu]
+rustflags = [
+  # aes 0.8 (aes-gcm-siv, which zkgroup and libsignal use).
+  "--cfg", "aes_force_soft",
+  # aes 0.9.
+  "--cfg", 'aes_backend="soft"',
+  # polyval 0.7: GHASH and POLYVAL, for AES-GCM and AES-GCM-SIV.
+  "--cfg", 'polyval_backend="soft"',
+  # chacha20 0.10: ChaCha20, and the random numbers rand takes from it.
+  "--cfg", 'chacha20_backend="soft"',
+  # sha1 0.11 and sha2 0.11. (sha1 0.10 and sha2 0.10 have a cargo
+  # feature for it, force-soft, which only the crates that depend on
+  # them could turn on: test/sse-allowlist.txt accepts their code.)
+  "--cfg", 'sha1_backend="soft"',
+  "--cfg", 'sha2_backend="soft"',
+  # httparse, which parses every HTTP response hyper gets. Its build
+  # script reads it, as CARGO_CFG_HTTPARSE_DISABLE_SIMD, and wants "1".
+  "--cfg", 'httparse_disable_simd="1"',
+]

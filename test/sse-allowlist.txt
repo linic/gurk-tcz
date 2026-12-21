@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+
+# The functions of gurk that hold an instruction an i486 lacks, which
+# make check's scan (tcz-scan-sse --cpu i486) accepts. Each group says
+# why the code can't run on a CPU without the feature, or says that it
+# accepts a limit. Read with gurk 0.11.0, rust-i486 1.99.1 and
+# tools/cargo-config.toml: 26 functions, 1766 instructions. (Without
+# cargo-config.toml's cfgs: 163 functions, 18681 instructions.)
+#
+# Rust's v0 names have each crate's hash in them (Cs...): * stands for
+# it, and for the ".llvm.NUMBER" LLVM adds to a function it made
+# local. Each pattern names one function, or one function's copies.
+#
+# "Behind X" below means: only called when X says the CPU has the
+# feature, and X never says so on a 486, a Pentium or a Pentium II.
+
+# --- The limit: cpuid without testing that the CPU has it ---
+#
+# These run cpuid (leaf 1, and leaf 7 subleaf 0) before anything else,
+# without first testing EFLAGS.ID, so on a 486 without CPUID they stop
+# the program with SIGILL. That makes CPUID a requirement of gurk.tcz
+# (README.md). On a CPU that has it they're fine.
+#
+# Rust's std_detect, behind every is_x86_feature_detected!(): zune-jpeg,
+# simd-adler32, base64-simd (through vsimd) and html5ever below
+# (the kit's decisions.md, 31).
+_RNvNtNtCs*_10std_detect6detect5cache21detect_and_initialize
+# cpufeatures 0.2's cpuid wrappers, as sha1 0.10 and sha2 0.10 expand
+# its new!() macro (sha2's sha256 copies are merged with sha1's). It
+# also reads leaf 7 without checking that the CPU has it; every
+# feature these two ask for also needs a leaf-1 bit (SSE2, or AVX
+# with OSXSAVE) that these CPUs don't set.
+_RNvNvNvNtNtNtCs*_4sha18compress3x8611shani_cpuid8init_get10init_inner5cpuid*
+_RNvNvNvNtNtNtCs*_4sha18compress3x8611shani_cpuid8init_get10init_inner11cpuid_count*
+_RNvNvNvNtNtNtCs*_4sha26sha5123x8610avx2_cpuid8init_get10init_inner5cpuid*
+_RNvNvNvNtNtNtCs*_4sha26sha5123x8610avx2_cpuid8init_get10init_inner11cpuid_count*
+# cpufeatures 0.3's, as spqr expands it (src/encoding/gf.rs:
+# cpufeatures::new!(use_accelerated, "pclmulqdq")): leaf 1 only.
+_RNvNtNtNtNtCs*_4spqr8encoding2gf17check_accelerated15use_accelerated4init
+# libcrux-platform 0.0.3 (ML-KEM's CPU check), src/x86.rs: cpuid(1) and
+# cpuid_count(7, 0); its avx2 check also wants FMA and MOVBE (leaf 1).
+_RNvNvNtCs*_16libcrux_platform3x864init5cpuid*
+_RNvNvNtCs*_16libcrux_platform3x864init11cpuid_count*
+
+# --- xgetbv ---
+#
+# core's _xgetbv, which std_detect and cpufeatures call only when
+# cpuid(1) reports XSAVE and OSXSAVE (ecx bits 26 and 27): AVX-era
+# CPUs.
+_RNvNtNtNtCs*_4core9core_arch3x865xsave7__xgetbv*
+
+# --- SSE to AVX2, behind std_detect ---
+#
+# html5ever's tokenizer: data_state_simd_fast_path, which calls this,
+# runs only when is_supported_simd_feature_detected(), that is
+# is_x86_feature_detected!("sse2") (src/tokenizer/mod.rs).
+_RNvMs0_NtCs*_9html5ever9tokenizer*25data_state_sse2_fast_path*
+# zune-jpeg 0.5.15 (decoding JPEG pictures): behind options.use_avx2()
+# (zune-core's decoder.rs), is_x86_feature_detected!("avx2"). Compiled
+# for AVX2, so they also hold cmov.
+_RNvNtNtCs*_9zune_jpeg13color_convert3avx19ycbcr_to_rgb_avx2_1
+_RNvNtNtCs*_9zune_jpeg13color_convert3avx20ycbcr_to_rgba_unsafe
+_RNvNtNtCs*_9zune_jpeg4idct4avx213idct_avx2_4x4
+_RNvNtNtCs*_9zune_jpeg4idct4avx29idct_avx2
+_RNvNtNtCs*_9zune_jpeg9upsampler4avx222upsample_vertical_avx2
+_RNvNtNtCs*_9zune_jpeg9upsampler4avx224upsample_horizontal_avx2
+# simd-adler32 0.3.10 (zlib checksums, for PNG): each update_imp is
+# chosen by is_x86_feature_detected!("avx2"), ("ssse3") or ("sse2")
+# (src/imp/avx2.rs, ssse3.rs, sse2.rs).
+_RNvNtNtNtCs*_12simd_adler323imp4avx23imp10update_imp
+_RNvNtNtNtCs*_12simd_adler323imp5ssse33imp10update_imp
+_RNvNtNtNtCs*_12simd_adler323imp4sse23imp10update_imp
+# base64-simd 0.8.0: vsimd's dispatch, with its "detect" feature,
+# picks these through is_x86_feature_detected!("avx2") or ("ssse3")
+# (vsimd's src/isa.rs). Hold cmov too, compiled for those CPUs.
+_RNvNtNtCs*_11base64_simd12multiversion6encode4avx2
+_RNvNtNtCs*_11base64_simd12multiversion6encode5ssse3
+
+# --- SHA-NI, AVX2 and PCLMULQDQ, behind cpufeatures ---
+#
+# sha1 0.10.7 and sha2 0.10.9 (their soft-only switch is a cargo
+# feature, force-soft, which only the crates that depend on them could
+# turn on): SHA-NI behind new!(shani_cpuid, "sha", "sse2", "ssse3",
+# "sse4.1"), AVX2 behind new!(avx2_cpuid, "avx2"), which also wants
+# AVX enabled by the OS (xgetbv).
+_RNvNtNtCs*_4sha18compress3x8613digest_blocks
+_RNvNtNtCs*_4sha26sha2563x8613digest_blocks
+_RNvNtNtCs*_4sha26sha5123x8627sha512_compress_x86_64_avx2
+# spqr (Signal's SparsePostQuantumRatchet): carry-less multiplication,
+# behind use_accelerated ("pclmulqdq"), above.
+_RNvNtNtNtCs*_4spqr8encoding2gf11accelerated14mul2_unreduced*

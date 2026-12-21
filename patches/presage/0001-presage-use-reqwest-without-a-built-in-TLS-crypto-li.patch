@@ -1,0 +1,37 @@
+From 39e484933222694645d5b92dbcecfc833fc04d77 Mon Sep 17 00:00:00 2001
+From: gurk-tcz <gurk-tcz@localhost>
+Date: Tue, 8 Dec 2026 02:29:34 -0500
+Subject: [PATCH] presage: use reqwest without a built-in TLS crypto library
+
+The "rustls" feature of reqwest selects aws-lc-rs as the crypto library.
+aws-lc-rs builds AWS-LC (a BoringSSL fork) from C and assembly, and that
+code requires SSE2 on 32-bit x86, which a 486 or a Pentium II doesn't
+have.
+
+"rustls-no-provider" keeps rustls but lets the application choose the
+crypto library. gurk installs ring's provider at startup (gurk's patch
+0001). First written for gurk-i586.
+---
+ presage/Cargo.toml | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/presage/Cargo.toml b/presage/Cargo.toml
+index 8b693d7..f813785 100644
+--- a/presage/Cargo.toml
++++ b/presage/Cargo.toml
+@@ -36,7 +36,11 @@ derive_more = { version = "2.1.0", features = ["debug"] }
+ bytes = { version = "1.7.2", features = ["serde"] }
+ mime = "0.3.17"
+ regex = "1.12.2"
+-reqwest = { version = "0.13", default-features = false, features = ["rustls", "system-proxy"] }
++# gurk-tcz: the "rustls" feature also brings in aws-lc-rs, whose C and
++# assembly code needs SSE2 on 32-bit x86. "rustls-no-provider" leaves the
++# choice of crypto library to the application: gurk installs ring's at
++# startup, and libsignal-service installs it too if nobody has.
++reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+ scraper = "0.25.0"
+ percent-encoding = "2"
+ 
+-- 
+2.43.0
+

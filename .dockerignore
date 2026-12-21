@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 linic <linic@hotmail.ca>
+
+# An allowlist: Docker sees only what the Dockerfile copies. Without
+# it, every build would first send all of cache/, build/ and release/
+# to Docker.
+*
+!build/inputs/
+!patches/
+!tools/compile.sh
+!tools/cargo-config.toml
+!kit/bin/tcz-crates
+!kit/lib/common.sh

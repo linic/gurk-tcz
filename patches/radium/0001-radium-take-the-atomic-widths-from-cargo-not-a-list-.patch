@@ -1,0 +1,48 @@
+From 14ffefa59d1e64547b3b96a35fa7e84aedba5465 Mon Sep 17 00:00:00 2001
+From: gurk-tcz <gurk-tcz@localhost>
+Date: Tue, 8 Dec 2026 02:28:43 -0500
+Subject: [PATCH] radium: take the atomic widths from cargo, not a list of
+ targets
+
+radium 0.7's build.rs decides which atomic types exist from a list of
+target names, and assumes all of them for a target it doesn't know.
+rust-i486's i486-unknown-linux-gnu isn't on the list and has no 64-bit
+atomics, so radium named AtomicI64 and AtomicU64 and didn't compile.
+
+Cargo gives build scripts the widths the target really has, in
+CARGO_CFG_TARGET_HAS_ATOMIC ("8,16,32,ptr" there). When it's set, it
+now decides. radium comes into gurk through bitvec, under
+ratatui-image's sixel support.
+---
+ build.rs | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/build.rs b/build.rs
+index 884ec99..111befa 100644
+--- a/build.rs
++++ b/build.rs
+@@ -98,6 +98,21 @@ fn main() -> Result<(), Box<dyn Error>> {
+         _ => {}
+     }
+ 
++    // gurk-tcz: cargo tells build scripts which atomic widths the target
++    // has (CARGO_CFG_TARGET_HAS_ATOMIC, e.g. "8,16,32,ptr"). It knows
++    // targets the list above doesn't, like rust-i486's
++    // i486-unknown-linux-gnu, which has no 64-bit atomics.
++    if let Ok(widths) = env::var("CARGO_CFG_TARGET_HAS_ATOMIC") {
++        let has = |width: &str| widths.split(',').any(|w| w == width);
++        atomics = Atomics {
++            has_8: has("8"),
++            has_16: has("16"),
++            has_32: has("32"),
++            has_64: has("64"),
++            has_ptr: has("ptr"),
++        };
++    }
++
+     if atomics.has_8 {
+         println!("cargo:rustc-cfg=radium_atomic_8");
+     }
+-- 
+2.43.0
+

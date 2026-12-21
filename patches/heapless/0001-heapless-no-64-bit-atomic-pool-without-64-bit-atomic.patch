@@ -1,0 +1,87 @@
+From afaa49769d048fde731efc120546998b4b9e65ae Mon Sep 17 00:00:00 2001
+From: gurk-tcz <gurk-tcz@localhost>
+Date: Tue, 8 Dec 2026 02:28:43 -0500
+Subject: [PATCH] heapless: no 64-bit atomic pool without 64-bit atomics; no
+ deny(warnings)
+
+1. On x86, heapless's lock-free memory pool (src/pool/cas.rs) packs a
+   pointer and an ABA tag into an AtomicU64. rust-i486's
+   i486-unknown-linux-gnu has no 64-bit atomics (a 486 has no
+   cmpxchg8b), so core has no AtomicU64 there and heapless doesn't
+   compile. The pool, and the Arc built on it, now also require
+   target_has_atomic = "64" on x86. postcard, which brings heapless
+   into gurk (through gurk and phonenumber), uses neither: its
+   Vec and String compile everywhere.
+
+2. #![deny(warnings)] is gone from src/lib.rs and build.rs. From
+   crates.io, cargo caps a dependency's lints, so they never stop a
+   build. This patched copy is a path dependency (gurk's [patch]), whose
+   lints cargo doesn't cap, and rustc 1.99 warns about heapless's
+   undeclared cfg names (has_cas, has_atomics, ...) and an unused
+   struct: denied, those warnings stopped the build.
+---
+ build.rs   |  5 ++++-
+ src/lib.rs | 20 +++++++++++++++++---
+ 2 files changed, 21 insertions(+), 4 deletions(-)
+
+diff --git a/build.rs b/build.rs
+index 0bd6875..272d659 100644
+--- a/build.rs
++++ b/build.rs
+@@ -1,4 +1,7 @@
+-#![deny(warnings)]
++// gurk-tcz: no #![deny(warnings)]. From crates.io, cargo caps a
++// dependency's lints; as a patched copy (a path dependency) it doesn't,
++// and newer rustc warnings (unexpected cfg names, dead code) would stop
++// the build.
+ 
+ use std::{env, error::Error};
+ 
+diff --git a/src/lib.rs b/src/lib.rs
+index cb53d5a..fd062e9 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -71,7 +71,10 @@
+ #![deny(missing_docs)]
+ #![deny(rust_2018_compatibility)]
+ #![deny(rust_2018_idioms)]
+-#![deny(warnings)]
++// gurk-tcz: no #![deny(warnings)]. From crates.io, cargo caps a
++// dependency's lints; as a patched copy (a path dependency) it doesn't,
++// and newer rustc warnings (unexpected cfg names, dead code) would stop
++// the build.
+ 
+ pub use binary_heap::BinaryHeap;
+ pub use deque::Deque;
+@@ -79,7 +82,12 @@ pub use histbuf::{HistoryBuffer, OldestOrdered};
+ pub use indexmap::{Bucket, Entry, FnvIndexMap, IndexMap, OccupiedEntry, Pos, VacantEntry};
+ pub use indexset::{FnvIndexSet, IndexSet};
+ pub use linear_map::LinearMap;
+-#[cfg(all(has_cas, feature = "cas"))]
++// gurk-tcz: same condition as `pub mod pool` below.
++#[cfg(all(
++    has_cas,
++    feature = "cas",
++    any(not(any(target_arch = "x86", target_arch = "x86_64")), target_has_atomic = "64")
++))]
+ pub use pool::singleton::arc::Arc;
+ pub use string::String;
+ pub use vec::Vec;
+@@ -106,7 +114,13 @@ pub mod binary_heap;
+ mod defmt;
+ #[cfg(all(has_cas, feature = "cas"))]
+ pub mod mpmc;
+-#[cfg(all(has_cas, feature = "cas"))]
++// gurk-tcz: on x86, the pool packs a pointer and a tag into an AtomicU64
++// (src/pool/cas.rs). Targets without 64-bit atomics (i486) don't get it.
++#[cfg(all(
++    has_cas,
++    feature = "cas",
++    any(not(any(target_arch = "x86", target_arch = "x86_64")), target_has_atomic = "64")
++))]
+ pub mod pool;
+ pub mod sorted_linked_list;
+ #[cfg(has_atomics)]
+-- 
+2.43.0
+

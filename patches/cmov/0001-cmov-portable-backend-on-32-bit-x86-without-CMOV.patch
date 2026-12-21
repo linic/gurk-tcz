@@ -1,0 +1,52 @@
+From 58d20b5d3ae7748521ec0613fc734360d32bd6f5 Mon Sep 17 00:00:00 2001
+From: gurk-tcz <gurk-tcz@localhost>
+Date: Tue, 8 Dec 2026 02:28:42 -0500
+Subject: [PATCH] cmov: portable backend on 32-bit x86 without CMOV
+
+src/backends/x86.rs uses the cmov instruction in inline assembly on
+every x86 target, with no check: it doesn't depend on -C target-cpu.
+A 486 or an original Pentium has no cmov (the Pentium Pro added it), so
+a program built for rust-i486's i486-unknown-linux-gnu, or Rust's i586
+targets, dies with SIGILL the first time aes-gcm decrypts something
+(cmov comes in through ctutils).
+
+rustc knows cmov as a target feature, off for those targets, so the x86
+backend now also requires target_feature = "cmov", and the soft
+(portable) backend takes the other targets. i686 and x86_64 are
+unchanged.
+---
+ src/backends.rs | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/src/backends.rs b/src/backends.rs
+index decaf15..5fb27b6 100644
+--- a/src/backends.rs
++++ b/src/backends.rs
+@@ -4,14 +4,22 @@
+ #[cfg(not(miri))]
+ #[cfg(target_arch = "aarch64")]
+ mod aarch64;
++// gurk-tcz: on 32-bit x86, only when the target has CMOV (a Pentium Pro
++// or newer). x86.rs writes cmov in inline assembly, which a 486 or an
++// original Pentium (rust-i486's and Rust's i586 targets) can't run; they
++// get the portable backend below instead.
+ #[cfg(not(miri))]
+-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[cfg(any(target_arch = "x86_64", all(target_arch = "x86", target_feature = "cmov")))]
+ mod x86;
+ 
+ // Fallback portable implementation for targets which don't have native predication instructions
+ // (or if they do, aren't currently supported)
+ #[cfg(any(
+-    not(any(target_arch = "aarch64", target_arch = "x86", target_arch = "x86_64")),
++    not(any(
++        target_arch = "aarch64",
++        all(target_arch = "x86", target_feature = "cmov"),
++        target_arch = "x86_64"
++    )),
+     miri
+ ))]
+ mod soft;
+-- 
+2.43.0
+

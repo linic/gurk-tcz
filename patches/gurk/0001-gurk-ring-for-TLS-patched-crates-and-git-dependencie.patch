@@ -1,0 +1,99 @@
+From 4d912b5975eee702b01b820c352060ede29e1088 Mon Sep 17 00:00:00 2001
+From: gurk-tcz <gurk-tcz@localhost>
+Date: Tue, 8 Dec 2026 02:37:14 -0500
+Subject: [PATCH 1/2] gurk: ring for TLS; patched crates and git dependencies
+ from local copies
+
+- Add rustls as a direct dependency so main() can install ring's crypto
+  provider. presage no longer brings in aws-lc-rs (patches/presage/), so
+  reqwest needs one chosen by the application.
+- [patch.crates-io] ring, cmov, heapless and radium with the copies next
+  to gurk that tools/compile.sh unpacks and patches.
+- [patch] each git dependency (presage, libsignal-service-rs, libsignal,
+  SparsePostQuantumRatchet, and boxdot's rusqlite, already a patch) with
+  a copy next to gurk, at the commit upstream's Cargo.lock pins. The
+  image that compiles gurk has no git and no network, and cargo can't
+  take a git dependency from a directory source the way it takes
+  crates.io crates; a path can.
+
+rust-version stays 1.95.0: rust-i486 1.99.1 is newer. (gurk-i586 had to
+lower it for rust-i586 1.94.0.)
+---
+ Cargo.toml  | 39 ++++++++++++++++++++++++++++++++++++++-
+ src/main.rs |  6 ++++++
+ 2 files changed, 44 insertions(+), 1 deletion(-)
+
+diff --git a/Cargo.toml b/Cargo.toml
+index c5c6f77..1301e37 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -108,6 +108,8 @@ crokey = "1.1.0"
+ strum_macros = "0.28.0"
+ strum = { version = "0.28.0", features = ["derive"] }
+ qrcode = { version = "0.14.1", default-features = false, features = ["image"] }
++# gurk-tcz: only to choose ring as the TLS crypto library in main().
++rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+ sha2 = "0.11.0"
+ strip-ansi-escapes = "0.2.1"
+ dialoguer = "0.12.0"
+@@ -143,4 +145,39 @@ required-features = ["dev"]
+ # - Custom crypto provider
+ # - Disable atexit cleanup in sqlcipher, which unsafe when other threads may
+ #   still be closing database connections.
+-libsqlite3-sys = { version = "0.36.0", git = "https://github.com/boxdot/rusqlite", rev = 'a2f393913d9994645c94810498bef07b2183b3dc' }
++# gurk-tcz: the same commit, from the copy next to gurk (see below):
++# libsqlite3-sys = { version = "0.36.0", git = "https://github.com/boxdot/rusqlite", rev = 'a2f393913d9994645c94810498bef07b2183b3dc' }
++libsqlite3-sys = { path = "../rusqlite/libsqlite3-sys" }
++# gurk-tcz: crates.io crates patched so they build for an i486 (no SSE,
++# no CMOV, no 64-bit atomics). tools/compile.sh unpacks each one next to
++# gurk and applies patches/<crate>/; each patch says why in its message.
++ring = { path = "../ring" }
++cmov = { path = "../cmov" }
++heapless = { path = "../heapless" }
++radium = { path = "../radium" }
++
++# gurk-tcz: every git dependency from a copy next to gurk, at the commit
++# upstream's Cargo.lock pins (tools/git-sources.sh). The code is the
++# same; cargo just doesn't need git or the network to get it.
++# presage also has reqwest's aws-lc-rs crypto library removed
++# (patches/presage/).
++[patch."https://github.com/whisperfish/presage"]
++presage = { path = "../presage/presage" }
++presage-store-sqlite = { path = "../presage/presage-store-sqlite" }
++
++[patch."https://github.com/whisperfish/libsignal-service-rs"]
++libsignal-service = { path = "../libsignal-service-rs" }
++
++[patch."https://github.com/signalapp/libsignal"]
++libsignal-account-keys = { path = "../libsignal/rust/account-keys" }
++libsignal-core = { path = "../libsignal/rust/core" }
++libsignal-debug = { path = "../libsignal/rust/debug" }
++libsignal-protocol = { path = "../libsignal/rust/protocol" }
++poksho = { path = "../libsignal/rust/poksho" }
++signal-crypto = { path = "../libsignal/rust/crypto" }
++usernames = { path = "../libsignal/rust/usernames" }
++zkcredential = { path = "../libsignal/rust/zkcredential" }
++zkgroup = { path = "../libsignal/rust/zkgroup" }
++
++[patch."https://github.com/signalapp/SparsePostQuantumRatchet.git"]
++spqr = { path = "../SparsePostQuantumRatchet" }
+diff --git a/src/main.rs b/src/main.rs
+index a01deec..8456491 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -75,6 +75,12 @@ struct Args {
+ }
+ 
+ fn main() -> anyhow::Result<()> {
++    // gurk-tcz: use ring as the TLS crypto library. presage is patched so
++    // reqwest doesn't bring in aws-lc-rs (it needs SSE2), which means a
++    // crypto library has to be chosen here, before any connection is made.
++    // It returns an error only if one was already chosen, which is fine.
++    let _ = rustls::crypto::ring::default_provider().install_default();
++
+     let mut args = Args::parse();
+ 
+     let _guard = if args.verbosity {
+-- 
+2.43.0
+
