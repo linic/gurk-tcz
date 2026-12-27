@@ -80,4 +80,5 @@ LINT_FILES = tools/fetch.sh tools/compile.sh test/run.sh
 # linic's release key, ed25519 94F088788DDCF62B42051F555A047790CC06309F,
 # the same linic.asc as the Docker repositories'.
 PROJECT_URL = https://gitlab.com/linichotmailca/gurk-tcz
+GITHUB_URL = https://github.com/linic/gurk-tcz
 SIGNING_KEY = linic.asc
